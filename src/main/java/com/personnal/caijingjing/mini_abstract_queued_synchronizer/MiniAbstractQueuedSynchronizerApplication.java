@@ -1,16 +1,23 @@
 package com.personnal.caijingjing.mini_abstract_queued_synchronizer;
 
 
+import java.util.concurrent.locks.AbstractQueuedSynchronizer;
+
 public class MiniAbstractQueuedSynchronizerApplication {
 
     // atomicInteger : CAS+volatile
     // cas 是native方法，没法用代码实现。
-    static MyAtomicInteger count = new MyAtomicInteger(10000);
+    static MyLock lock = new MyLock();
+    static int count = 1000;
+    // AbstractQueuedSynchronizer
     public static void main(String[] args) throws InterruptedException {
-        Thread[] threads = new Thread[10000];
-        for (int i = 0; i < 10000; i++) {
+        Thread[] threads = new Thread[1000];
+        for (int i = 0; i < 1000; i++) {
             threads[i] = new Thread(()-> {
-                    count.decrement();
+                lock.lock();
+                count--;
+                System.out.println(Thread.currentThread().getName());
+                lock.unlock();
             },"Thread-"+i);
             threads[i].start();
         }
