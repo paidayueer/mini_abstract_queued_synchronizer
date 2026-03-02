@@ -3,12 +3,16 @@ package com.personnal.caijingjing.mini_abstract_queued_synchronizer;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 // 锁的机制： 状态（atomic）、等待队列（concurrentLinkedQueue<Thread>）、 ower
 public class MyLock {
-	private ConcurrentLinkedQueue<Thread> waitedQueue = new ConcurrentLinkedQueue<>();
+	// private ConcurrentLinkedQueue<Thread> waitedQueue = new ConcurrentLinkedQueue<>();
+	AtomicReference<Node> head = new AtomicReference<>(null);
+	AtomicReference<Node> tail = new AtomicReference<>(null);
 	private AtomicInteger state = new AtomicInteger(0);
 	private volatile Thread owner;
+
 	public void lock() {
 		/**
 		 * 公平锁
@@ -33,16 +37,44 @@ public class MyLock {
 			state.incrementAndGet();
 			return;
 		}
+
+		Node node = new Node();
+		node.thread = currentThread;
 		if(state.compareAndSet(0,1)) {
 			owner = currentThread;
 			return;
 		}
-		waitedQueue.add(currentThread);
+		// 没抢到锁，加入队尾
+		while (true) {
+			// 队头为空
+			if (head.compareAndSet(null, node)) {
+				tail.set(node);
+				break;
+			}
+			// 队头不为空，加入队尾
+			Node currentTail = tail.get();
+			if (tail.compareAndSet(currentTail, node)) {
+				if (currentTail != null) {
+					currentTail.next = node;
+					node.prev = currentTail;
+				}
+				else {
+					head.set(node);
+				}
+				break;
+			}
+		}
+
 		while (true) {
 			LockSupport.park();
-			if (waitedQueue.peek() == Thread.currentThread() && state.compareAndSet(0,1)) {
-				waitedQueue.poll();
+			if (head.get().thread == Thread.currentThread() && state.compareAndSet(0,1)) {
 				owner = Thread.currentThread();
+				if (head.get() != tail.get()) {
+					head.set(head.get().next);
+				}else {
+					head.set(null);
+					tail.set(null);
+				}
 				break;
 			}
 		}
@@ -52,10 +84,21 @@ public class MyLock {
 		if(owner != Thread.currentThread()) {
 			throw new IllegalMonitorStateException();
 		}
-		state.decrementAndGet();
-		if (state.get() == 0) {
+		if (state.get() == 1) {
 			owner = null;
-			LockSupport.unpark(waitedQueue.peek());
+			state.decrementAndGet();
+			if (head.get() != null) {
+				LockSupport.unpark(head.get().thread);
+			}
 		}
+		else {
+			state.decrementAndGet();
+		}
+	}
+
+	class Node {
+		Thread thread;
+		Node next;
+		Node prev;
 	}
 }

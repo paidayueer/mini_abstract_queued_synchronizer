@@ -10,7 +10,6 @@ import java.lang.invoke.VarHandle;
 public class MyAtomicInteger {
 	private volatile int value;
 	private static final VarHandle v;
-
 	static {
 		try {
 			v = MethodHandles.lookup().findVarHandle(MyAtomicInteger.class,"value",int.class);
