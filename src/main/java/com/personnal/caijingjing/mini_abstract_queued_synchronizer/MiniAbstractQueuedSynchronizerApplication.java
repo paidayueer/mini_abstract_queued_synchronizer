@@ -14,8 +14,12 @@ public class MiniAbstractQueuedSynchronizerApplication {
         Thread[] threads = new Thread[1000];
         for (int i = 0; i < 1000; i++) {
             threads[i] = new Thread(()-> {
+                // 没有拿到锁的线程 阻塞在 此处，所以就是一直在lock方法中等-- while + park（不忙等）
+                 lock.lock();
+                count--;
                 lock.lock();
                 count--;
+                lock.unlock();
                 System.out.println(Thread.currentThread().getName());
                 lock.unlock();
             },"Thread-"+i);
